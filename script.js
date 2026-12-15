@@ -3,17 +3,21 @@
   const themeBtn = document.getElementById("theme-toggle");
   const mobileMenuBtn = document.getElementById("mobile-menu-btn");
   const navLinks = document.getElementById("nav-links");
+  const scrollProgress = document.getElementById("scroll-progress");
+  const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Theme initialization & toggle
+  // Theme initialization & smooth transition toggle
   const savedTheme = localStorage.getItem("shaheed_portfolio_theme");
   if (savedTheme === "light" || savedTheme === "dark") {
     htmlEl.setAttribute("data-theme", savedTheme);
   }
 
   themeBtn?.addEventListener("click", () => {
+    htmlEl.classList.add("theme-transition");
     const next = htmlEl.getAttribute("data-theme") === "dark" ? "light" : "dark";
     htmlEl.setAttribute("data-theme", next);
     localStorage.setItem("shaheed_portfolio_theme", next);
+    setTimeout(() => htmlEl.classList.remove("theme-transition"), 320);
   });
 
   // Mobile menu toggle
@@ -28,6 +32,129 @@
       mobileMenuBtn?.setAttribute("aria-expanded", "false");
     });
   });
+
+  // Top scroll progress bar
+  function updateScrollProgress() {
+    if (!scrollProgress) return;
+    const scrollTop = window.scrollY || document.documentElement.scrollTop;
+    const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+    const pct = maxScroll > 0 ? Math.min(100, (scrollTop / maxScroll) * 100) : 0;
+    scrollProgress.style.width = `${pct.toFixed(1)}%`;
+  }
+  window.addEventListener("scroll", updateScrollProgress, { passive: true });
+  updateScrollProgress();
+
+  // Kinetic Role Rotator in Hero
+  const roleEl = document.getElementById("role-rotator");
+  const roles = [
+    "split-compute edge vision robots",
+    "deterministic ESP32 firmware & failsafes",
+    "2D LiDAR + IMU autonomous navigation",
+    "6-DOF pick-and-place manipulators"
+  ];
+  let roleIdx = 0;
+  if (roleEl && !prefersReduced) {
+    setInterval(() => {
+      roleEl.classList.add("is-switching");
+      setTimeout(() => {
+        roleIdx = (roleIdx + 1) % roles.length;
+        roleEl.textContent = roles[roleIdx];
+        roleEl.classList.remove("is-switching");
+      }, 260);
+    }, 3400);
+  }
+
+  // Hero Visual Carousel
+  const slidesMeta = [
+    { title: "Smart Agrobot Hexapod", sub: "RPi 3B+ YOLO11n ↔ ESP32 PCA9685" },
+    { title: "Autonomous Navigation Robot", sub: "UNO Q • 2D LiDAR • Encoders • BNO055" },
+    { title: "Offline Voice-Controlled Robot", sub: "Whisper STT • Ollama 1.4B • ESP-NOW" },
+    { title: "6-DOF Robotic Arm", sub: "3× DS3225 + 3× MG996R • Kinematics" }
+  ];
+  const slideImgs = document.querySelectorAll(".carousel-img");
+  const dotBtns = document.querySelectorAll(".dot-btn");
+  const carouselTitle = document.getElementById("carousel-title");
+  const carouselSub = document.getElementById("carousel-sub");
+  const carouselBadge = document.getElementById("carousel-badge");
+  let slideIdx = 0;
+  let carouselTimer = null;
+
+  function showSlide(index) {
+    if (!slideImgs.length) return;
+    slideIdx = (index + slideImgs.length) % slideImgs.length;
+    slideImgs.forEach((img, i) => img.classList.toggle("active", i === slideIdx));
+    dotBtns.forEach((dot, i) => dot.classList.toggle("active", i === slideIdx));
+    const meta = slidesMeta[slideIdx];
+    if (carouselTitle && meta) carouselTitle.textContent = meta.title;
+    if (carouselSub && meta) carouselSub.textContent = meta.sub;
+    if (carouselBadge) carouselBadge.textContent = `CONCEPT VISUAL • 0${slideIdx + 1} / 0${slideImgs.length}`;
+  }
+
+  function resetCarouselTimer() {
+    if (prefersReduced) return;
+    if (carouselTimer) clearInterval(carouselTimer);
+    carouselTimer = setInterval(() => showSlide(slideIdx + 1), 4600);
+  }
+
+  document.getElementById("carousel-prev")?.addEventListener("click", () => {
+    showSlide(slideIdx - 1);
+    resetCarouselTimer();
+  });
+
+  document.getElementById("carousel-next")?.addEventListener("click", () => {
+    showSlide(slideIdx + 1);
+    resetCarouselTimer();
+  });
+
+  dotBtns.forEach((dot) => {
+    dot.addEventListener("click", () => {
+      showSlide(Number(dot.dataset.index || 0));
+      resetCarouselTimer();
+    });
+  });
+
+  resetCarouselTimer();
+
+  // Animated Metric Counters
+  if (!prefersReduced) {
+    document.querySelectorAll(".metric-value[data-count]").forEach((el) => {
+      const target = Number(el.dataset.count);
+      const decimals = Number(el.dataset.decimals || 0);
+      const suffix = el.dataset.suffix || "";
+      const duration = 900;
+      const start = performance.now();
+
+      function tick(now) {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const val = target * eased;
+        el.textContent = decimals > 0
+          ? `${val.toFixed(decimals)}${suffix}`
+          : `${Math.round(val).toLocaleString()}${suffix}`;
+        if (t < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+  }
+
+  // Scroll Reveal Transitions
+  const revealEls = document.querySelectorAll(".reveal");
+  if (!prefersReduced && "IntersectionObserver" in window && revealEls.length) {
+    const revealObs = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            revealObs.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -30px 0px" }
+    );
+    revealEls.forEach((el) => revealObs.observe(el));
+  } else {
+    revealEls.forEach((el) => el.classList.add("is-visible"));
+  }
 
   // Flagship Smart Agrobot tabs
   const tabBtns = document.querySelectorAll(".tab-btn");
@@ -49,7 +176,7 @@
     });
   });
 
-  // Project category filters
+  // Project category filters with smooth entrance transition
   const filterBtns = document.querySelectorAll(".filter-btn");
   const projectCards = document.querySelectorAll(".project-card");
 
@@ -61,6 +188,11 @@
         const cats = (card.dataset.categories || "").split(" ");
         const show = filter === "all" || cats.includes(filter);
         card.classList.toggle("is-hidden", !show);
+        if (show) {
+          card.classList.remove("is-entering");
+          void card.offsetWidth;
+          card.classList.add("is-entering");
+        }
       });
     });
   });
@@ -90,6 +222,8 @@
     agrobot: {
       kicker: "2026 // MAJOR PROJECT // HARDWARE + CODE",
       title: "Smart Agrobot: AI-Driven Hexapod for Automated Weed Control",
+      image: "assets/smart-agrobot.jpg",
+      imageAlt: "Smart Agrobot hexapod hardware visual",
       repo: "https://github.com/shaheed123786/smart-agrobot",
       html: `
         <p><strong>Problem &amp; Split Architecture:</strong> Running neural vision inference and 14-channel servo timing on the same microcontroller introduces gait jitter. Smart Agrobot separates perception onto a <strong>Raspberry Pi 3B+</strong> and deterministic PWM actuation onto an <strong>ESP32</strong> over newline-delimited TCP (port 80).</p>
@@ -105,6 +239,8 @@
     nav: {
       kicker: "2026 // MOBILE ROBOTICS // PROTOTYPE (5/5 UNIT TESTS)",
       title: "Autonomous Localization & Navigation Robot",
+      image: "assets/nav-robot.jpg",
+      imageAlt: "Autonomous Navigation Robot concept visual",
       repo: "https://github.com/shaheed123786/autonomous-nav-prototype",
       html: `
         <p><strong>Architecture:</strong> Designed for a differential-drive robot on <strong>Arduino UNO Q</strong> integrating a <strong>2D LiDAR (RPLIDAR A1)</strong>, <strong>wheel encoders</strong>, a <strong>9-axis IMU (BNO055)</strong>, and <strong>ultrasonic sensors</strong>.</p>
@@ -118,6 +254,8 @@
     voice: {
       kicker: "2025 // EDGE AI + WIRELESS // PROTOTYPE (5/5 UNIT TESTS)",
       title: "Offline Voice-Controlled Robot",
+      image: "assets/voice-robot.jpg",
+      imageAlt: "Offline Voice-Controlled Robot concept visual",
       repo: "https://github.com/shaheed123786/offline-voice-robot-prototype",
       html: `
         <p><strong>Pipeline:</strong> Fully internet-free voice-to-motion architecture: <strong>Host Mic &rarr; Offline Whisper STT &rarr; Local 1.4B Ollama LLM &rarr; USB Serial &rarr; ESP32 #1 &rarr; ESP-NOW &rarr; ESP32 #2 (Motors + Ultrasonic Safety)</strong>.</p>
@@ -132,6 +270,8 @@
     arm: {
       kicker: "2026 // MANIPULATION // IN PROGRESS",
       title: "6-DOF Robotic Arm",
+      image: "assets/arm-6dof.jpg",
+      imageAlt: "6-DOF Robotic Arm concept render",
       repo: null,
       html: `
         <p><strong>Design Goal:</strong> A 6-DOF servo-actuated pick-and-place manipulator combining an aluminium base and brackets with lightweight links.</p>
@@ -147,6 +287,7 @@
   const modal = document.getElementById("project-modal");
   const modalKicker = document.getElementById("modal-kicker");
   const modalTitle = document.getElementById("modal-title");
+  const modalMedia = document.getElementById("modal-media");
   const modalBody = document.getElementById("modal-body");
   const modalFooter = document.getElementById("modal-footer");
   const modalClose = document.getElementById("modal-close");
@@ -165,6 +306,9 @@
     lastTrigger = triggerEl;
     modalKicker.textContent = data.kicker;
     modalTitle.textContent = data.title;
+    if (modalMedia) {
+      modalMedia.innerHTML = `<img src="${data.image}" alt="${data.imageAlt}"><span class="media-badge mono">CONCEPT VISUAL</span>`;
+    }
     modalBody.innerHTML = data.html;
     modalFooter.innerHTML = data.repo
       ? `<a class="btn btn-sm btn-primary" href="${data.repo}" target="_blank" rel="noopener noreferrer">Open on GitHub</a><button class="btn btn-sm btn-secondary" type="button" id="modal-done-btn">Close</button>`
